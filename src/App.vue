@@ -4,8 +4,8 @@ import { ref, onMounted, onBeforeUnmount } from 'vue';
 export default {
   setup() {
     const msg = ref('');
-    const nickName = ref('');
-    const showProfileModal = ref(false);
+    const nickName = ref(''); // 选填，留空时用 DEFAULT_NICKNAME
+    const DEFAULT_NICKNAME = '匿名同学';
     const maxCharacters = ref(80);
     const keyboardHeight = ref(0);
     const danmuList = ref([]);
@@ -19,7 +19,6 @@ export default {
     onMounted(() => {
       generateClientId();
       initializeWebSocket();
-      checkAvatarAndNickname();
     });
 
     let unmounted = false;
@@ -77,24 +76,6 @@ export default {
       }
     }
 
-    function checkAvatarAndNickname() {
-      if (!nickName.value) {
-        showProfileModal.value = true;
-      }
-    }
-
-    function onCloseModal() {
-      if (nickName.value) {
-        showProfileModal.value = false;
-      } else {
-        alert('请先设置昵称');
-      }
-    }
-
-    function onNickNameInput(e) {
-      nickName.value = e.target.value;
-    }
-
     function onTextAreaInput(e) {
       const value = e.target.value;
       const maxLength = maxCharacters.value * 2;
@@ -109,12 +90,9 @@ export default {
     }
 
     function onTapSubmit() {
-      if (!nickName.value) {
-        checkAvatarAndNickname();
-        return;
-      }
       const danmu = {
-        nickName: nickName.value,
+        // 只输入空格也算没填；后端不接受空昵称
+        nickName: nickName.value.trim() || DEFAULT_NICKNAME,
         text: msg.value,
         clientId: clientId.value,
         timestamp: Date.now()
@@ -146,15 +124,12 @@ export default {
     return {
       msg,
       nickName,
-      showProfileModal,
       maxCharacters,
       keyboardHeight,
       danmuList,
       maxDanmuCount,
       maxContainerHeight,
       showLimitWarning,
-      onNickNameInput,
-      onCloseModal,
       onTextAreaInput,
       onTapSubmit,
       onTextAreaFocus,
@@ -181,33 +156,32 @@ export default {
       </div>
     </div>
 
-    <!-- 登录设置弹框 -->
-    <div v-if="showProfileModal" class="login-container">
-      <div class="profile-modal">
-        <div class="modal-overlay">
-          <div class="modal-content">
-            <input type="text" class="weui-input" placeholder="请输入昵称" @input="onNickNameInput" style="height: 40px; display: block; box-sizing: border-box;" />
-            <button class="modal-submit-button" @click="onCloseModal" style="position: relative; left: 0; top: -20px">确认</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- 弹幕输入框 -->
     <div class="danmu-input-bar" :style="{ bottom: keyboardHeight + 'px' }">
       <form @submit.prevent="onTapSubmit" class="input-form">
-        <textarea
-          class="danmu-textarea"
-          placeholder="输入弹幕"
-          :rows="1"
-          @focus="onTextAreaFocus"
-          @blur="onTextAreaBlur"
-          @input="onTextAreaInput"
-          v-model="msg"
-        ></textarea>
-        <button class="input-submit-button" type="submit" :disabled="!msg">
-          发送
-        </button>
+        <input
+          v-model="nickName"
+          type="text"
+          class="nickname-input"
+          placeholder="昵称（选填，不填显示匿名同学）"
+          maxlength="20"
+          enterkeyhint="done"
+          @keydown.enter.prevent="$event.target.blur()"
+        />
+        <div class="send-row">
+          <textarea
+            class="danmu-textarea"
+            placeholder="输入弹幕"
+            :rows="1"
+            @focus="onTextAreaFocus"
+            @blur="onTextAreaBlur"
+            @input="onTextAreaInput"
+            v-model="msg"
+          ></textarea>
+          <button class="input-submit-button" type="submit" :disabled="!msg">
+            发送
+          </button>
+        </div>
       </form>
     </div>
 
@@ -254,51 +228,6 @@ export default {
   font-weight: bold;
 }
 
-/* 模态框遮罩层 */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.6);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-/* 模态框内容 */
-.modal-content {
-  background-color: #fff;
-  width: 90%;
-  max-width: 320px;
-  padding: 20px;
-  border-radius: 12px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-  text-align: center;
-  animation: scaleUp 0.3s ease;
-}
-
-@keyframes scaleUp {
-  from {
-    transform: scale(0.8);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
-.weui-input {
-  width: 100%;
-  padding: 10px;
-  margin-bottom: 10px;
-  font-size: 16px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  box-sizing: border-box;
-}
-
 /* 弹幕输入框容器 */
 .danmu-input-bar {
   position: fixed;
@@ -319,8 +248,24 @@ export default {
 
 /* 输入表单样式 */
 .input-form {
-  position: relative;
   width: 100%;
+}
+
+/* 昵称（选填）。字号保持 16px，否则 iPhone 点进输入框时会自动放大页面 */
+.nickname-input {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  font-size: 16px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+/* 弹幕内容和发送按钮这一行 */
+.send-row {
+  position: relative;
 }
 
 .danmu-textarea {
@@ -332,19 +277,6 @@ export default {
   resize: none;
   box-sizing: border-box;
   transform: translateY(10%);
-}
-
-/* 模态框确认按钮 */
-.modal-submit-button {
-  padding: 10px;
-  background-color: #007aff;
-  color: white;
-  font-size: 16px;
-  font-weight: bold;
-  border-radius: 5px;
-  width: 100%;
-  margin-top: 40px;
-  text-align: center;
 }
 
 /* 发送按钮样式 */
@@ -361,11 +293,11 @@ export default {
 
 /* 弹幕容器样式 */
 .danmu-container {
-  margin: 80px 0px 60px;
+  margin: 80px 0px 105px;
   position: relative;
   overflow-y: auto;
   width: 100%;
-  height: calc(100vh - 140px);
+  height: calc(100vh - 185px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
